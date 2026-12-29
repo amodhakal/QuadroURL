@@ -9,6 +9,11 @@ from app.database import models as schema
 from migrations_runner import upgrade
 
 
+@pytest.fixture(autouse=True)
+def auth_secret(monkeypatch):
+    monkeypatch.setenv("SESSION_SECRET", "contract-test-secret")
+
+
 @pytest.fixture()
 def app(monkeypatch):
     from app.routes.users import users_bp
@@ -40,7 +45,6 @@ def app(monkeypatch):
         instance.register_blueprint(logs_bp)
         instance.register_blueprint(logs_bp, url_prefix="/api/v1", name="logs_v1")
         instance.register_blueprint(fail_bp)
-        monkeypatch.setattr("app.routes.users.db", database)
         monkeypatch.setattr("app.database.db", database)
         monkeypatch.setattr("app.routes.urls.create_event", lambda *a, **kw: None)
 

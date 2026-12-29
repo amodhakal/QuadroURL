@@ -82,11 +82,16 @@ def test_public_endpoints_need_no_key(raw_client, client, seed_auth):
 
 def test_stored_form_is_digest_not_secret(app, seed_auth):
     from app.models.api_key import ApiKey
+    from app.utils.auth import verify_key
 
     with app.app_context():
         record = ApiKey.get_by_id(ApiKey.select().where(ApiKey.user == seed_auth.user.id).get().id)
         assert record.key_hash != seed_auth.api_key
-        assert len(record.key_hash) == 64
+        assert record.key_hash.startswith("$2")
+        assert verify_key(seed_auth.api_key, record.key_hash)
+        assert record.key_lookup != seed_auth.api_key
+        assert len(record.key_lookup) == 64
+        assert record.key_lookup != record.key_hash
 
 
 def test_admin_membership_comes_from_user_record(app, seed_auth, monkeypatch):
