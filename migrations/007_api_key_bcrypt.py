@@ -36,7 +36,7 @@ def _migrator(database):
         return SqliteMigrator(database)
     if isinstance(database, PostgresqlDatabase):
         return PostgresqlMigrator(database)
-    raise RuntimeError(f"Unsupported database for 006_api_key_bcrypt: {type(database).__name__}")
+    raise RuntimeError(f"Unsupported database for 007_api_key_bcrypt: {type(database).__name__}")
 
 
 def _column_names(database, table):

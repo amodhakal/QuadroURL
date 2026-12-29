@@ -30,6 +30,7 @@ def test_upgrade_creates_schema_and_records_history():
             "004_embeddings",
             "005_security_data_foundation",
             "006_event_fk_cascade",
+            "007_api_key_bcrypt",
         ]
         assert applied(database) == {
             "001_canonical_schema",
@@ -38,6 +39,7 @@ def test_upgrade_creates_schema_and_records_history():
             "004_embeddings",
             "005_security_data_foundation",
             "006_event_fk_cascade",
+            "007_api_key_bcrypt",
         }
         assert discover()[0][0] == "001_canonical_schema"
 
@@ -50,6 +52,7 @@ def test_upgrade_creates_schema_and_records_history():
             "004_embeddings",
             "005_security_data_foundation",
             "006_event_fk_cascade",
+            "007_api_key_bcrypt",
         }
 
         # The schema is usable end to end.
@@ -77,6 +80,7 @@ def test_upgrade_applies_pending_migrations_in_order():
             "004_embeddings",
             "005_security_data_foundation",
             "006_event_fk_cascade",
+            "007_api_key_bcrypt",
         }
         # A fresh database runs everything from scratch.
         fresh = SqliteDatabase(":memory:")
@@ -89,6 +93,7 @@ def test_upgrade_applies_pending_migrations_in_order():
                 "004_embeddings",
                 "005_security_data_foundation",
                 "006_event_fk_cascade",
+                "007_api_key_bcrypt",
             ]
 
 
@@ -200,6 +205,7 @@ def test_upgrade_repairs_legacy_request_ids_and_backfills_admin_membership(monke
         assert upgrade(database, models) == [
             "005_security_data_foundation",
             "006_event_fk_cascade",
+            "007_api_key_bcrypt",
         ]
         assert applied(database) == {
             "001_canonical_schema",
@@ -208,6 +214,7 @@ def test_upgrade_repairs_legacy_request_ids_and_backfills_admin_membership(monke
             "004_embeddings",
             "005_security_data_foundation",
             "006_event_fk_cascade",
+            "007_api_key_bcrypt",
         }
         assert models.User.get_by_id(admin_id).is_admin is True
         assert models.User.get_by_id(other_id).is_admin is False
@@ -260,11 +267,11 @@ def test_upgrade_repairs_legacy_request_ids_and_backfills_admin_membership(monke
 
 
 def test_upgrade_adds_api_key_lookup_columns_to_legacy_table():
-    """006 adds ``key_prefix``/``key_lookup`` without backfilling them.
+    """007 adds ``key_prefix``/``key_lookup`` without backfilling them.
 
     Both columns derive from the raw key, which is never stored, so legacy rows
     stay NULL — and therefore can never be matched by lookup, i.e. pre-migration
-    keys stop working. See ``migrations/006_api_key_bcrypt.py``.
+    keys stop working. See ``migrations/007_api_key_bcrypt.py``.
     """
     from migrations_runner import upgrade
 
@@ -284,7 +291,8 @@ def test_upgrade_adds_api_key_lookup_columns_to_legacy_table():
 
         assert upgrade(database, models) == [
             "005_security_data_foundation",
-            "006_api_key_bcrypt",
+            "006_event_fk_cascade",
+            "007_api_key_bcrypt",
         ]
 
         columns = {column.name for column in database.get_columns("apikey")}
