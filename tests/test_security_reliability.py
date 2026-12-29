@@ -228,8 +228,7 @@ def test_password_rate_limit_stays_enforced_when_redis_down(
     client = app.test_client()
     headers = {"Accept": "application/json"}
     statuses = [
-        client.get(f"/r/{sample_url.short_code}", headers=headers).status_code
-        for _ in range(12)
+        client.get(f"/r/{sample_url.short_code}", headers=headers).status_code for _ in range(12)
     ]
     # The in-process bucket takes over, so the budget of 10 is still enforced.
     assert 429 in statuses

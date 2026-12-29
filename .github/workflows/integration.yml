@@ -25,7 +25,14 @@ jobs:
           enable-cache: true
 
       - name: Create .env for compose
-        run: cp .env.example .env
+        run: |
+          cp .env.example .env
+          sed -i \
+            -e "s|^DATABASE_PASSWORD=.*|DATABASE_PASSWORD=$(openssl rand -hex 16)|" \
+            -e "s|^SESSION_SECRET=.*|SESSION_SECRET=$(openssl rand -hex 32)|" \
+            -e "s|^ADMIN_BOOTSTRAP_TOKEN=.*|ADMIN_BOOTSTRAP_TOKEN=$(openssl rand -hex 16)|" \
+            -e "s|^GF_ADMIN_PASSWORD=.*|GF_ADMIN_PASSWORD=$(openssl rand -hex 16)|" \
+            .env
 
       - name: Start docker-compose stack
         run: docker compose up -d --build
@@ -48,7 +55,11 @@ jobs:
       # suite against the live compose stack as a smoke test. Add proper
       # end-to-end API tests under tests/integration/ and update this step.
       - name: Run test suite against compose stack
-        run: uv run pytest tests/ -v
+        run: |
+          set -a
+          source .env
+          set +a
+          uv run pytest tests/ -v
         continue-on-error: true
 
       - name: Dump compose logs on failure

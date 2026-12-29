@@ -70,9 +70,10 @@ def get_client_ip() -> str:
 
 def _is_production() -> bool:
     environment = os.environ.get("APP_ENV", os.environ.get("FLASK_ENV", "")).lower()
-    return environment in {"production", "prod"} or os.environ.get(
-        "FLASK_DEBUG", ""
-    ).lower() == "false"
+    return (
+        environment in {"production", "prod"}
+        or os.environ.get("FLASK_DEBUG", "").lower() == "false"
+    )
 
 
 _warned_untrusted_proxy = False

@@ -328,7 +328,9 @@ def test_request_ctx_branches(app, monkeypatch):
     ):
         assert rc.get_client_ip() == "10.0.0.2"
     with app.test_request_context(
-        "/", environ_base={"REMOTE_ADDR": "10.0.0.3"}, headers={"X-Forwarded-For": "9.9.9.9, 8.8.8.8"}
+        "/",
+        environ_base={"REMOTE_ADDR": "10.0.0.3"},
+        headers={"X-Forwarded-For": "9.9.9.9, 8.8.8.8"},
     ):
         assert rc.get_client_ip() == "10.0.0.3"
     with app.test_request_context("/", environ_base={"REMOTE_ADDR": "10.0.0.4"}):
