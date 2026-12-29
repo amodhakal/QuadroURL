@@ -298,6 +298,7 @@ def test_session_exchange_accepts_json_key_and_rejects_bad_csrf(app, seed_auth):
 
 
 def test_bootstrap_validation_tokens_and_identity_creation(app, seed_auth, monkeypatch):
+    monkeypatch.delenv("ADMIN_BOOTSTRAP_TOKEN", raising=False)
     client = app.test_client()
     assert client.post("/auth/admin/bootstrap", json={}).status_code == 404
 
