@@ -1460,21 +1460,27 @@ def test_ratelimit_branches(app, monkeypatch):
     # fail-open when no redis (patch both import locations)
     monkeypatch.setattr(cache, "get_l2", lambda: None)
     monkeypatch.setattr(RL, "get_l2", lambda: None)
+    RL.reset_local_buckets()
     with app.test_request_context("/"):
         # TESTING bypasses limits; force the Redis path.
         # force RATELIMIT_IN_TESTS
         app.config["RATELIMIT_IN_TESTS"] = True
         try:
-            assert _fn() == "ok"
+            resp = _fn()
+            assert resp.status_code == 200
+            assert resp.get_data(as_text=True) == "ok"
         finally:
             del app.config["RATELIMIT_IN_TESTS"]
     # get_l2 exception
     monkeypatch.setattr(cache, "get_l2", Mock(side_effect=Exception("down")))
     monkeypatch.setattr(RL, "get_l2", Mock(side_effect=Exception("down")))
+    RL.reset_local_buckets()
     with app.test_request_context("/"):
         app.config["RATELIMIT_IN_TESTS"] = True
         try:
-            assert _fn() == "ok"
+            resp = _fn()
+            assert resp.status_code == 200
+            assert resp.get_data(as_text=True) == "ok"
         finally:
             del app.config["RATELIMIT_IN_TESTS"]
     # script error -> fail open
@@ -1483,10 +1489,13 @@ def test_ratelimit_branches(app, monkeypatch):
     RL._script_obj = None
     monkeypatch.setattr(cache, "get_l2", lambda: fake_client)
     monkeypatch.setattr(RL, "get_l2", lambda: fake_client)
+    RL.reset_local_buckets()
     with app.test_request_context("/"):
         app.config["RATELIMIT_IN_TESTS"] = True
         try:
-            assert _fn() == "ok"
+            resp = _fn()
+            assert resp.status_code == 200
+            assert resp.get_data(as_text=True) == "ok"
         finally:
             del app.config["RATELIMIT_IN_TESTS"]
     RL._script_obj = None

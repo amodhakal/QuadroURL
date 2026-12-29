@@ -12,6 +12,12 @@ from app.models.url import Url
 from migrations_runner import upgrade
 
 
+@pytest.fixture(autouse=True)
+def test_session_secret(monkeypatch):
+    """Ensure tests that mint API keys outside an app context have a secret."""
+    monkeypatch.setenv("SESSION_SECRET", "test-session-secret")
+
+
 @pytest.fixture(scope="session")
 def app():
     """Create a Flask app and set up tables once for the entire test session."""

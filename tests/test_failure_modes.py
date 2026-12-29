@@ -28,6 +28,7 @@ def _reset_cache_and_ratelimit():
     cache._l2_pool = None
     cache._l2_unavailable = False
     rl._script_obj = None
+    rl.reset_local_buckets()
     yield
     cache._l1.clear()
     cache._inflight.clear()
@@ -35,6 +36,7 @@ def _reset_cache_and_ratelimit():
     cache._l2_pool = None
     cache._l2_unavailable = False
     rl._script_obj = None
+    rl.reset_local_buckets()
 
 
 # ---------------------------------------------------------------------------
@@ -84,17 +86,21 @@ def _ok_view():
     return {"ok": True}
 
 
-def test_ratelimit_allows_when_redis_unavailable(monkeypatch):
-    """get_l2() -> None must allow the request (#158)."""
+def test_ratelimit_allows_when_redis_unavailable(app, monkeypatch):
+    """get_l2() -> None must allow the request via local fallback (#158)."""
     from app.utils import ratelimit as rl
 
     monkeypatch.setattr(rl, "get_l2", lambda: None)
+    monkeypatch.setitem(app.config, "RATELIMIT_IN_TESTS", True)
 
     decorated = rl.rate_limit(capacity=1, refill_rate=1.0, key_func=lambda: "k")(_ok_view)
-    assert decorated() == {"ok": True}
+    with app.test_request_context("/"):
+        response = decorated()
+    assert response.status_code == 200
+    assert response.get_json() == {"ok": True}
 
 
-def test_ratelimit_allows_on_redis_error(monkeypatch):
+def test_ratelimit_allows_on_redis_error(app, monkeypatch):
     """A Redis script error must log and allow the request (#158)."""
     import redis
 
@@ -108,9 +114,13 @@ def test_ratelimit_allows_on_redis_error(monkeypatch):
             return _call
 
     monkeypatch.setattr(rl, "get_l2", lambda: ExplodingScripts())
+    monkeypatch.setitem(app.config, "RATELIMIT_IN_TESTS", True)
 
     decorated = rl.rate_limit(capacity=1, refill_rate=1.0, key_func=lambda: "k")(_ok_view)
-    assert decorated() == {"ok": True}
+    with app.test_request_context("/"):
+        response = decorated()
+    assert response.status_code == 200
+    assert response.get_json() == {"ok": True}
 
 
 def test_ratelimit_disabled_by_env_bypass(monkeypatch):

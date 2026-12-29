@@ -9,11 +9,6 @@ from app.database import models as schema
 from migrations_runner import upgrade
 
 
-@pytest.fixture(autouse=True)
-def auth_secret(monkeypatch):
-    monkeypatch.setenv("SESSION_SECRET", "contract-test-secret")
-
-
 @pytest.fixture()
 def app(monkeypatch):
     from app.routes.users import users_bp
