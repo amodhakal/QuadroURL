@@ -1,16 +1,23 @@
 import "@testing-library/jest-dom/vitest"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { render, screen, waitFor } from "@testing-library/react"
+import { act, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
+import { toast } from "sonner"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { askQuestion, searchLinks } from "@/api/search"
 import type { AskResponse, SearchHit, SearchResponse } from "@/types/api"
 import { Search } from "./Search"
 
+const copyText = vi.hoisted(() => vi.fn())
+
 vi.mock("@/api/search", () => ({
   searchLinks: vi.fn(),
   askQuestion: vi.fn(),
+}))
+vi.mock("@/lib/api", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/api")>(),
+  copyText,
 }))
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
@@ -39,6 +46,8 @@ function renderSearch() {
 beforeEach(() => {
   vi.mocked(searchLinks).mockReset().mockResolvedValue({ kind: "search", query: "", results: [] })
   vi.mocked(askQuestion).mockReset()
+  copyText.mockReset().mockResolvedValue(undefined)
+  vi.mocked(toast.success).mockReset()
 })
 
 describe("Search", () => {
@@ -102,5 +111,74 @@ describe("Search", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Semantic search unavailable")
     await waitFor(() => expect(screen.getByRole("button", { name: "Search" })).toBeEnabled())
+  })
+
+  it("shows loading, empty-result, and source-less-answer states", async () => {
+    const user = userEvent.setup()
+    let resolveSearch!: (value: SearchResponse) => void
+    let resolveAsk!: (value: AskResponse) => void
+    vi.mocked(searchLinks).mockReturnValue(new Promise((resolve) => { resolveSearch = resolve }))
+    vi.mocked(askQuestion).mockReturnValue(new Promise((resolve) => { resolveAsk = resolve }))
+    renderSearch()
+
+    await user.type(screen.getByRole("textbox", { name: "Search query" }), "missing")
+    await user.click(screen.getByRole("button", { name: "Search" }))
+    expect(await screen.findByRole("button", { name: "Searching…" })).toBeDisabled()
+    expect(screen.getByLabelText("Loading results")).toBeInTheDocument()
+    await act(async () => {
+      resolveSearch({ kind: "search", query: "missing", results: [] })
+    })
+    expect(await screen.findByText("No saved links match “missing”.")).toBeInTheDocument()
+
+    await user.type(screen.getByRole("textbox", { name: "Question" }), "anything?")
+    await user.click(screen.getByRole("button", { name: "Ask" }))
+    expect(await screen.findByRole("button", { name: "Asking…" })).toBeDisabled()
+    expect(screen.getByLabelText("Loading answer")).toBeInTheDocument()
+    await act(async () => {
+      resolveAsk({ answer: "No sources match.", model: "test-model", sources: [] })
+    })
+    expect(await screen.findByText("No sources match.")).toBeInTheDocument()
+    expect(screen.queryByRole("list", { name: "Sources" })).not.toBeInTheDocument()
+  })
+
+  it("uses generic errors for non-API failures", async () => {
+    const user = userEvent.setup()
+    vi.mocked(searchLinks).mockRejectedValue(new Error("network down"))
+    vi.mocked(askQuestion).mockRejectedValue(new Error("network down"))
+    renderSearch()
+
+    await user.type(screen.getByRole("textbox", { name: "Search query" }), "pooling")
+    await user.click(screen.getByRole("button", { name: "Search" }))
+    expect(await screen.findByText("Search failed. Is the API running?")).toBeInTheDocument()
+
+    await user.type(screen.getByRole("textbox", { name: "Question" }), "pooling?")
+    await user.click(screen.getByRole("button", { name: "Ask" }))
+    expect(await screen.findByText("Could not answer. Is the API running?")).toBeInTheDocument()
+  })
+
+  it("copies a hit and falls back to the short link for an unsafe source", async () => {
+    const user = userEvent.setup()
+    vi.mocked(searchLinks).mockResolvedValue({
+      kind: "search",
+      query: "pooling",
+      results: [{ ...hit, score: -0.2 }],
+    })
+    vi.mocked(askQuestion).mockResolvedValue({
+      ...askResponse,
+      sources: [{ ...hit, short_code: "unsafe", original_url: "javascript:alert(1)" }],
+    })
+    renderSearch()
+
+    await user.type(screen.getByRole("textbox", { name: "Search query" }), "pooling")
+    await user.click(screen.getByRole("button", { name: "Search" }))
+    expect(await screen.findByLabelText("Relevance 0 percent")).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Copy pool01" }))
+    expect(copyText).toHaveBeenCalledTimes(1)
+    expect(toast.success).toHaveBeenCalledWith("Link copied")
+
+    await user.type(screen.getByRole("textbox", { name: "Question" }), "pooling?")
+    await user.click(screen.getByRole("button", { name: "Ask" }))
+    const sourceLink = await screen.findByRole("link", { name: "Open" })
+    expect(sourceLink).toHaveAttribute("href", expect.stringContaining("/urls/unsafe/redirect"))
   })
 })

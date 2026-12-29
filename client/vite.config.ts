@@ -16,7 +16,21 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'lcov'],
       include: ['src/**/*.{ts,tsx}'],
-      exclude: ['src/**/*.{test,spec}.{ts,tsx}'],
+      exclude: [
+        'src/**/*.{test,spec}.{ts,tsx}',
+        // Generated shadcn primitives are vendored UI infrastructure; feature
+        // behaviour is covered through the components and pages that consume them.
+        'src/components/ui/**',
+        // Entry-point wiring; the shell and routes are covered via their components.
+        'src/main.tsx',
+        'src/routes/router.tsx',
+      ],
+      thresholds: {
+        lines: 95,
+        functions: 90,
+        branches: 80,
+        statements: 90,
+      },
     },
   },
   plugins: [

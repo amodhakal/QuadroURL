@@ -1,0 +1,37 @@
+coverage:
+  precision: 2
+  round: down
+  range: "80...100"
+  status:
+    project:
+      default:
+        target: 85%
+        threshold: 1%
+    patch:
+      default:
+        target: 80%
+
+flags:
+  server:
+    paths:
+      - app/
+    carryforward: false
+  client:
+    paths:
+      - client/src/
+    carryforward: false
+
+ignore:
+  - "tests/**"
+  - "client/src/**/*.test.ts"
+  - "client/src/**/*.test.tsx"
+  - "client/src/**/*.spec.ts"
+  - "client/src/**/*.spec.tsx"
+  - "client/src/components/ui/**"
+  - "client/src/main.tsx"
+  - "client/src/routes/router.tsx"
+
+comment:
+  layout: "reach,diff,flags,components,tree,footer"
+  behavior: default
+  require_changes: false

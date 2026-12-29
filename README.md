@@ -1212,9 +1212,17 @@ missing/stale embeddings with `PYTHONPATH=. uv run python scripts/backfill_embed
 # Run all tests
 uv run pytest tests/
 
-# Run with coverage
-uv run pytest tests/ --cov=app --cov-report=term-missing
+# Run with branch coverage (matches CI threshold)
+uv run pytest tests/ --cov=app --cov-branch --cov-report=term-missing --cov-fail-under=85
 
 # Run specific test file
 uv run pytest tests/test_cache_stampede.py
 ```
+
+Client unit tests and coverage thresholds live in `client/vite.config.ts` and run
+from the `client/` directory with `pnpm test:unit --coverage src`. Generated
+shadcn primitives under `client/src/components/ui/**` are vendored UI
+infrastructure and are excluded from client coverage; the features that consume
+them remain covered. `main.tsx` and `routes/router.tsx` are excluded as
+entry-point wiring because the app shell and page behaviour are covered through
+their components.
